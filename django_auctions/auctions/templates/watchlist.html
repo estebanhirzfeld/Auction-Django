@@ -1,0 +1,57 @@
+
+{% extends 'base.html' %}
+
+{% block title %}My Watchlist - AuctionHub{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-md-12">
+        <h1><i class="fas fa-heart"></i> My Watchlist</h1>
+        <p class="text-muted">Auctions you're watching</p>
+    </div>
+</div>
+
+<div class="row">
+    {% for item in watchlist_items %}
+        <div class="col-md-4 mb-4">
+            <div class="card h-100">
+                {% if item.auction.image %}
+                    <img src="{{ item.auction.image.url }}" class="card-img-top auction-card-img" alt="{{ item.auction.title }}">
+                {% else %}
+                    <div class="card-img-top auction-card-img bg-secondary d-flex align-items-center justify-content-center">
+                        <i class="fas fa-image fa-3x text-white"></i>
+                    </div>
+                {% endif %}
+                <div class="card-body">
+                    <h5 class="card-title">{{ item.auction.title }}</h5>
+                    <p class="card-text text-muted">{{ item.auction.description|truncatewords:15 }}</p>
+                    
+                    <div class="mb-2">
+                        <strong>Current Bid:</strong>
+                        <span class="text-success fs-5">${{ item.auction.current_bid }}</span>
+                    </div>
+                    
+                    {% if item.auction.is_active %}
+                        <div class="time-remaining mb-2">
+                            <i class="fas fa-clock"></i> Ends in {{ item.auction.time_remaining|timesince }}
+                        </div>
+                    {% else %}
+                        <span class="badge bg-secondary">Ended</span>
+                    {% endif %}
+                </div>
+                <div class="card-footer bg-transparent">
+                    <a href="{% url 'auction_detail' item.auction.slug %}" class="btn btn-primary w-100">
+                        View Auction
+                    </a>
+                </div>
+            </div>
+        </div>
+    {% empty %}
+        <div class="col-12">
+            <div class="alert alert-info">
+                <i class="fas fa-info-circle"></i> Your watchlist is empty. Start adding auctions you're interested in!
+            </div>
+        </div>
+    {% endfor %}
+</div>
+{% endblock %}

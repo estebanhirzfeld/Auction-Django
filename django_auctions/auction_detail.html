@@ -1,0 +1,202 @@
+
+{% extends 'base.html' %}
+
+{% block title %}{{ auction.title }} - AuctionHub{% endblock %}
+
+{% block content %}
+<div class="row">
+    {# Auction Images and Info #}
+    <div class="col-md-8">
+        <div class="card mb-4">
+            {% if auction.image %}
+                <img src="{{ auction.image.url }}" class="card-img-top" alt="{{ auction.title }}" style="max-height: 500px; object-fit: contain;">
+            {% else %}
+                <div class="bg-secondary d-flex align-items-center justify-content-center" style="height: 500px;">
+                    <i class="fas fa-image fa-5x text-white"></i>
+                </div>
+            {% endif %}
+        </div>
+        
+        {# Description #}
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5><i class="fas fa-info-circle"></i> Description</h5>
+            </div>
+            <div class="card-body">
+                <p>{{ auction.description|linebreaks }}</p>
+            </div>
+        </div>
+        
+        {# Bid History #}
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5><i class="fas fa-history"></i> Bid History ({{ auction.get_bid_count }} bids)</h5>
+            </div>
+            <div class="card-body">
+                {% if auction.bids.all %}
+                    <div class="list-group">
+                        {% for bid in auction.bids.all|slice:":10" %}
+                            <div class="list-group-item d-flex justify-content-between align-items-center">
+                                <div>
+                                    <strong>{{ bid.bidder.username }}</strong>
+                                    <small class="text-muted d-block">{{ bid.created_at|timesince }} ago</small>
+                                </div>
+                                <span class="badge bg-success fs-6">${{ bid.amount }}</span>
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <p class="text-muted">No bids yet. Be the first to bid!</p>
+                {% endif %}
+            </div>
+        </div>
+        
+        {# Comments Section #}
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-comments"></i> Questions & Comments</h5>
+            </div>
+            <div class="card-body">
+                {% if user.is_authenticated %}
+                    <form method="post" action="{% url 'comment_create' auction.slug %}" class="mb-4">
+                        {% csrf_token %}
+                        {{ comment_form.content }}
+                        <button type="submit" class="btn btn-primary mt-2">
+                            <i class="fas fa-paper-plane"></i> Post Comment
+                        </button>
+                    </form>
+                {% else %}
+                    <p class="text-muted">Please <a href="{% url 'login' %}">login</a> to post a comment.</p>
+                {% endif %}
+                
+                {# Display Comments #}
+                {% for comment in auction.comments.all %}
+                    <div class="border-start border-4 border-primary ps-3 mb-3">
+                        <div class="d-flex justify-content-between">
+                            <strong>{{ comment.user.username }}</strong>
+                            <small class="text-muted">{{ comment.created_at|timesince }} ago</small>
+                        </div>
+                        <p class="mb-0 mt-1">{{ comment.content }}</p>
+                    </div>
+                {% empty %}
+                    <p class="text-muted">No comments yet.</p>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+    
+    {# Sidebar - Bidding #}
+    <div class="col-md-4">
+        <div class="card mb-4">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0">
+                    {% if auction.is_active %}
+                        <i class="fas fa-gavel"></i> Place Your Bid
+                    {% else %}
+                        <i class="fas fa-lock"></i> Auction Closed
+                    {% endif %}
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <h3 class="text-success mb-0">${{ auction.current_bid }}</h3>
+                    <small class="text-muted">Current Bid</small>
+                </div>
+                
+                {% if auction.is_active %}
+                    <div class="mb-3">
+                        <div class="time-remaining">
+                            <i class="fas fa-clock"></i> Ends in {{ auction.time_remaining|timesince }}
+                        </div>
+                        <small class="text-muted">{{ auction.end_time|date:"M d, Y H:i" }}</small>
+                    </div>
+                    
+                    {% if user.is_authenticated %}
+                        {% if user != auction.seller %}
+                            <form method="post" action="{% url 'bid_create' auction.slug %}">
+                                {% csrf_token %}
+                                <div class="mb-3">
+                                    <label class="form-label">Your Bid</label>
+                                    {{ bid_form.amount }}
+                                    {% if bid_form.amount.errors %}
+                                        <div class="text-danger small">{{ bid_form.amount.errors }}</div>
+                                    {% endif %}
+                                </div>
+                                <button type="submit" class="btn btn-primary w-100">
+                                    <i class="fas fa-gavel"></i> Place Bid
+                                </button>
+                            </form>
+                        {% else %}
+                            <div class="alert alert-warning">
+                                <i class="fas fa-exclamation-triangle"></i> You cannot bid on your own auction.
+                            </div>
+                        {% endif %}
+                    {% else %}
+                        <a href="{% url 'login' %}" class="btn btn-primary w-100">
+                            Login to Bid
+                        </a>
+                    {% endif %}
+                {% else %}
+                    <div class="alert alert-secondary">
+                        This auction has ended.
+                        {% if auction.winner %}
+                            <br><strong>Winner:</strong> {{ auction.winner.username }}
+                        {% endif %}
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+        
+        {# Auction Details #}
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5><i class="fas fa-info"></i> Auction Details</h5>
+            </div>
+            <div class="card-body">
+                <div class="mb-2">
+                    <strong>Category:</strong>
+                    <span class="badge bg-info">{{ auction.category.name }}</span>
+                </div>
+                <div class="mb-2">
+                    <strong>Seller:</strong> {{ auction.seller.username }}
+                </div>
+                <div class="mb-2">
+                    <strong>Starting Bid:</strong> ${{ auction.starting_bid }}
+                </div>
+                <div class="mb-2">
+                    <strong>Total Bids:</strong> {{ auction.get_bid_count }}
+                </div>
+                <div class="mb-2">
+                    <strong>Views:</strong> {{ auction.views_count }}
+                </div>
+                <div class="mb-2">
+                    <strong>Started:</strong> {{ auction.start_time|date:"M d, Y H:i" }}
+                </div>
+            </div>
+        </div>
+        
+        {# Watchlist Button #}
+        {% if user.is_authenticated %}
+            <div class="card">
+                <div class="card-body">
+                    {% if is_watching %}
+                        <form method="post" action="{% url 'watchlist_remove' auction.slug %}">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-outline-danger w-100">
+                                <i class="fas fa-heart-broken"></i> Remove from Watchlist
+                            </button>
+                        </form>
+                    {% else %}
+                        <form method="post" action="{% url 'watchlist_add' auction.slug %}">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-outline-primary w-100">
+                                <i class="fas fa-heart"></i> Add to Watchlist
+                            </button>
+                        </form>
+                    {% endif %}
+                </div>
+            </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
